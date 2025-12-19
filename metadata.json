@@ -1,0 +1,7 @@
+{
+  "name": "NugasPWT - Rekomendasi Tempat Nugas",
+  "description": "A comprehensive guide for students to find the best study spots, cafes, and coworking spaces in Purwokerto with real-time map integration.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

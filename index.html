@@ -1,0 +1,549 @@
+
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>NugasPWT — Rekomendasi Tempat Nugas</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    :root {
+      --bg-dark: #121212;
+      --card-dark: #1e1e1e;
+      --border: #2c2c2c;
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0a0;
+      --accent-green: #4ade80;
+      --hover-bg: #2a2a2a;
+      --radius: 16px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { 
+      height: 100%; 
+      margin: 0; 
+      background: var(--bg-dark); 
+      color: var(--text-primary); 
+      overflow: hidden; 
+    }
+    
+    #app-container { 
+      display: flex; 
+      flex-direction: column; 
+      height: 100vh; 
+    }
+    
+    header {
+      padding: 12px 20px;
+      background: var(--card-dark);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 1000;
+      flex-shrink: 0;
+    }
+    
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--accent-green);
+      display: flex;
+      align-items: center;
+      justify-content:center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #000;
+      flex-shrink: 0;
+    }
+    
+    h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--text-primary); }
+    .subtitle { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+    
+    .container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+    
+    #left {
+      width: 400px;
+      background: var(--card-dark);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 10;
+      transition: transform 0.3s ease;
+    }
+    
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    
+    .mobile-handle {
+      display: none;
+      width: 40px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 15px auto;
+    }
+    
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 15px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    
+    .search-bar { position: relative; margin-bottom: 15px; }
+    .search-bar input {
+      width: 100%;
+      padding: 12px 12px 12px 42px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text-primary);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-bar input:focus { border-color: var(--accent-green); }
+    .search-bar::before {
+      content: '🔍';
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 14px;
+      opacity: 0.6;
+    }
+    
+    select {
+      width: 100%;
+      padding: 12px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-size: 14px;
+      cursor: pointer;
+      outline: none;
+      margin-bottom: 15px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='white' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: calc(100% - 15px) center;
+    }
+    
+    .location-controls { display: flex; gap: 10px; margin-bottom: 15px; }
+    .location-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .location-btn.primary { background: var(--accent-green); color: #000; }
+    .location-btn.secondary { background: var(--bg-dark); color: var(--text-primary); border: 1px solid var(--border); }
+    
+    .filter-chips {
+      display: flex;
+      overflow-x: auto;
+      gap: 10px;
+      padding-bottom: 5px;
+      scrollbar-width: none;
+    }
+    .filter-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 8px 16px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .chip.active { background: var(--accent-green); border-color: var(--accent-green); color: #000; }
+    
+    .place {
+      display: flex;
+      gap: 15px;
+      padding: 15px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .place:active { transform: scale(0.98); }
+    .place:hover { border-color: var(--accent-green); }
+    .place.selected { border-color: var(--accent-green); background: rgba(74, 222, 128, 0.05); }
+    
+    .place-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--hover-bg);
+    }
+    
+    .place-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+    .place-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; color: var(--text-primary); }
+    .place-meta { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+    .status-open { color: var(--accent-green); font-weight: 600; }
+    
+    #map { flex: 1; background: #0b0b0b; position: relative; z-index: 1; }
+    .leaflet-tile-container img { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
+    
+    /* MOBILE OPTIMIZATION */
+    @media (max-width: 900px) {
+      #app-container { overflow: hidden; }
+      .container { flex-direction: column; }
+      #map { height: 35vh; width: 100%; flex-shrink: 0; }
+      #left {
+        width: 100%; height: 65vh; border-right: none; border-top: 1px solid var(--border);
+        border-radius: 24px 24px 0 0; margin-top: -20px; position: relative; z-index: 100;
+        box-shadow: 0 -10px 25px rgba(0,0,0,0.5);
+      }
+      .mobile-handle { display: block; }
+      .sidebar-header { padding: 15px 20px 10px 20px; }
+      .sidebar-content { padding: 10px 20px 20px 20px; }
+      header { padding: 10px 15px; }
+      .place-logo { width: 56px; height: 56px; }
+    }
+
+    /* Popup Styling */
+    .leaflet-popup-content-wrapper { background: var(--card-dark); color: var(--text-primary); border-radius: 12px; padding: 0; box-shadow: 0 4px 15px rgba(0,0,0,0.4); border: 1px solid var(--border); }
+    .leaflet-popup-content { margin: 0; min-width: 220px; }
+    .popup-inner { padding: 15px; }
+    .popup-title { font-weight: 700; font-size: 16px; margin-bottom: 4px; color: var(--accent-green); }
+    .popup-dist { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+    .popup-actions { display: flex; flex-direction: column; gap: 8px; }
+    
+    .btn-popup {
+      display: block; width: 100%; padding: 10px; border: none; border-radius: 8px;
+      font-weight: 700; font-size: 12px; cursor: pointer; text-align: center;
+      transition: opacity 0.2s;
+    }
+    .btn-popup:active { opacity: 0.8; }
+    .btn-preview { background: var(--accent-green); color: #000; }
+    .btn-gmaps { background: #4285F4; color: #fff; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    
+    /* Loading Toast */
+    #loadingToast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--accent-green);
+        color: #000;
+        padding: 10px 20px;
+        border-radius: 30px;
+        font-weight: 700;
+        font-size: 13px;
+        z-index: 2000;
+        display: none;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+  </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+  <div id="root"></div>
+  <div id="loadingToast">Menghitung rute jalan...</div>
+  
+  <div id="app-container">
+    <header>
+      <div class="brand-badge">NP</div>
+      <div style="flex:1">
+        <h1>NugasPWT</h1>
+        <div class="subtitle">Cari tempat nugas PWK jadi mudah</div>
+      </div>
+      <div id="countDisplay" class="subtitle" style="text-align:right; font-weight: 600;">...</div>
+    </header>
+
+    <div class="container">
+      <div id="map"></div>
+
+      <div id="left">
+        <div class="mobile-handle"></div>
+        <div class="sidebar-header">
+          <div class="search-bar">
+            <input id="search" type="text" placeholder="Cari cafe, perpus, atau tempat wifi..."/>
+          </div>
+          
+          <select id="campusSelect"></select>
+          
+          <div class="location-controls">
+            <button class="location-btn primary" id="useMyLocationBtn">📍 Lokasi Terdekat</button>
+            <button class="location-btn secondary" id="useCampusBtn" style="display:none">🏫 Ke Kampus</button>
+          </div>
+          
+          <div class="filter-chips">
+            <span class="chip active" data-filter="all">Semua</span>
+            <span class="chip" data-filter="cafe">Cafe & Resto</span>
+            <span class="chip" data-filter="cowork">Coworking</span>
+            <span class="chip" data-filter="perpus">Perpustakaan</span>
+            <span class="chip" data-filter="nearest">Paling Dekat</span>
+          </div>
+        </div>
+        
+        <div class="sidebar-content">
+          <div id="placesList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const campuses = [
+      {id:'unsoed', name:'Universitas Jenderal Soedirman (UNSOED)', lat:-7.4392, lon:109.2391},
+      {id:'ump', name:'Universitas Muhammadiyah Purwokerto (UMP)', lat:-7.4308, lon:109.2432},
+      {id:'unwiku', name:'Universitas Wijaya Kusuma Purwokerto (UNWIKU)', lat:-7.4297, lon:109.2360},
+      {id:'amikom', name:'Universitas Amikom Purwokerto', lat:-7.4403, lon:109.2521},
+      {id:'unu', name:'Universitas Nahdlatul Ulama (UNU) Purwokerto', lat:-7.4179, lon:109.2384},
+      {id:'uin', name:'UIN Prof. K.H. Saifuddin Zuhri (UIN Saizu)', lat:-7.4362, lon:109.2479},
+      {id:'telkom', name:'Telkom University (kampus satelit) Purwokerto', lat:-7.4168, lon:109.2340},
+      {id:'phb', name:'Politeknik Harapan Bersama (PHB)', lat:-7.4145, lon:109.2412},
+      {id:'stikom', name:'STIKOM Yos Sudarso Purwokerto', lat:-7.4210, lon:109.2372},
+      {id:'stie', name:'STIE Satria Purwokerto', lat:-7.4305, lon:109.2283}
+    ];
+
+    const places = [
+       {id:1,name:'Kopi Kece',cat:'cafe',lat:-7.4280,lon:109.2350,price:'Rp',open:true,rating:4.6,photo:'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=60'},
+        {id:2,name:'Ngopi Bentar',cat:'cafe',lat:-7.4312,lon:109.2380,price:'Rp',open:true,rating:4.3,photo:'https://images.unsplash.com/photo-1518779578993-f8396924c348?auto=format&fit=crop&w=400&q=60'},
+        {id:3,name:'Coffee Toffee',cat:'cafe',lat:-7.4328,lon:109.2402,price:'Rp',open:true,rating:4.5,photo:'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=400&q=60'},
+        {id:4,name:'Espresso Kita',cat:'cafe',lat:-7.4265,lon:109.2435,price:'Rp',open:true,rating:4.0,photo:'https://images.unsplash.com/photo-1504639725590-34d0984388bd?auto=format&fit=crop&w=400&q=60'},
+        {id:5,name:'Bumi Coffee & Space',cat:'cowork',lat:-7.4250,lon:109.2310,price:'Rp',open:true,rating:4.7,photo:'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=400&q=60'},
+        {id:6,name:'Ruang Ide Cowork',cat:'cowork',lat:-7.4246,lon:109.2298,price:'Rp',open:true,rating:4.4,photo:'https://images.unsplash.com/photo-1498079022511-d15614cb1c02?auto=format&fit=crop&w=400&q=60'},
+        {id:7,name:'Hetero Space',cat:'cowork',lat:-7.4228,lon:109.2356,price:'Rp',open:true,rating:4.2,photo:'https://images.unsplash.com/photo-1522199710521-72d69614c702?auto=format&fit=crop&w=400&q=60'},
+        {id:8,name:'Perpustakaan Daerah Banyumas',cat:'perpus',lat:-7.4300,lon:109.2378,price:'Free',open:true,rating:4.1,photo:'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=400&q=60'},
+        {id:9,name:'Praketa Kopi',cat:'cafe',lat:-7.4275,lon:109.2410,price:'Rp',open:false,rating:3.9,photo:'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=400&q=60'},
+        {id:10,name:'Arasta Alpha Cafe',cat:'cafe',lat:-7.4330,lon:109.2390,price:'Rp',open:true,rating:4.0,photo:'https://images.unsplash.com/photo-1501426026826-31c667bdf23d?auto=format&fit=crop&w=400&q=60'},
+        {id:11,name:'Kopi Teman',cat:'cafe',lat:-7.4350,lon:109.2450,price:'Rp',open:true,rating:4.2,photo:'https://images.unsplash.com/photo-1526318472351-c75fcf070b8e?auto=format&fit=crop&w=400&q=60'},
+        {id:12,name:'Study Corner',cat:'cowork',lat:-7.4190,lon:109.2365,price:'Rp',open:true,rating:4.5,photo:'https://images.unsplash.com/photo-1515165562835-c5c0b1a3c0f7?auto=format&fit=crop&w=400&q=60'},
+        {id:13,name:'Warunk Upnormal',cat:'cafe',lat:-7.4287,lon:109.2440,price:'Rp',open:true,rating:4.0,photo:'https://images.unsplash.com/photo-1524635962361-5a331a0d9d5b?auto=format&fit=crop&w=400&q=60'},
+        {id:14,name:'Baker & Brew',cat:'cafe',lat:-7.4218,lon:109.2330,price:'Rp',open:true,rating:4.6,photo:'https://images.unsplash.com/photo-1526318472351-c75fcf070b8e?auto=format&fit=crop&w=400&q=60'},
+        {id:15,name:'Kedai Pelajar',cat:'cafe',lat:-7.4290,lon:109.2280,price:'Rp',open:true,rating:3.8,photo:'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=60'},
+        {id:16,name:'Zona Nugas',cat:'cowork',lat:-7.4380,lon:109.2395,price:'Rp',open:true,rating:4.3,photo:'https://images.unsplash.com/photo-1498050108023-cb9d95c24759?auto=format&fit=crop&w=400&q=60'},
+        {id:17,name:'StudyHub Purwokerto',cat:'cowork',lat:-7.4260,lon:109.2460,price:'Rp',open:true,rating:4.4,photo:'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=400&q=60'},
+        {id:18,name:'Coffee Lab',cat:'cafe',lat:-7.4175,lon:109.2380,price:'Rp',open:true,rating:4.1,photo:'https://images.unsplash.com/photo-1506084868230-bb9d95c24759?auto=format&fit=crop&w=400&q=60'},
+        {id:19,name:'Teras Kampus',cat:'cozy',lat:-7.4320,lon:109.2335,price:'Rp',open:true,rating:4.0,photo:'https://images.unsplash.com/photo-1505765054776-5d0b9236c6ae?auto=format&fit=crop&w=400&q=60'},
+        {id:20,name:'Cafe Sentral',cat:'cafe',lat:-7.4235,lon:109.2425,price:'Rp',open:true,rating:4.2,photo:'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=400&q=60'},
+
+        // ---------- Tambahan ----------
+        {id:21,name:'Kopi Pagi Purwokerto',cat:'cafe',lat:-7.4210,lon:109.2405,price:'Rp',open:true,rating:4.1,photo:'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=60'},
+        {id:22,name:'Sudut Baca UNSOED',cat:'perpus',lat:-7.4258,lon:109.2342,price:'Free',open:true,rating:4.3,photo:'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=400&q=60'},
+        {id:23,name:'WorkLab Space',cat:'cowork',lat:-7.4272,lon:109.2290,price:'Rp',open:true,rating:4.5,photo:'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=400&q=60'},
+        {id:24,name:'Kopi Tengah Kota',cat:'cafe',lat:-7.4305,lon:109.2420,price:'Rp',open:true,rating:4.0,photo:'https://images.unsplash.com/photo-1504754524776-8f4f37790ca0?auto=format&fit=crop&w=400&q=60'},
+        {id:25,name:'Ruang Belajar Kita',cat:'cowork',lat:-7.4188,lon:109.2338,price:'Rp',open:true,rating:4.2,photo:'https://images.unsplash.com/photo-1522199710521-72d69614c702?auto=format&fit=crop&w=400&q=60'},
+        {id:26,name:'Kafe Lereng Slamet',cat:'cafe',lat:-7.4155,lon:109.2415,price:'Rp',open:true,rating:4.6,photo:'https://images.unsplash.com/photo-1504639725590-34d0984388bd?auto=format&fit=crop&w=400&q=60'},
+        {id:27,name:'Banyumas Learning Space',cat:'cowork',lat:-7.4342,lon:109.2368,price:'Rp',open:true,rating:4.4,photo:'https://images.unsplash.com/photo-1498079022511-d15614cb1c02?auto=format&fit=crop&w=400&q=60'},
+        {id:28,name:'Perpus Kampus Lama',cat:'perpus',lat:-7.4295,lon:109.2302,price:'Free',open:true,rating:4.0,photo:'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=400&q=60'},
+        {id:29,name:'Kopi Senja',cat:'cafe',lat:-7.4360,lon:109.2430,price:'Rp',open:true,rating:4.3,photo:'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=60'},
+        {id:30,name:'Nugas Point',cat:'cowork',lat:-7.4205,lon:109.2452,price:'Rp',open:true,rating:4.1,photo:'https://images.unsplash.com/photo-1515165562835-c5c0b1a3c0f7?auto=format&fit=crop&w=400&q=60'}
+    ];
+
+    function toRad(deg){ return deg * Math.PI / 180; }
+    function haversine(lat1, lon1, lat2, lon2){
+      const R = 6371000;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return Math.round(R * c);
+    }
+
+    const map = L.map('map', {zoomControl: false}).setView([-7.427, 109.239], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    const markers = L.layerGroup().addTo(map);
+    let userLocation = null;
+    let userMarker = null;
+    let currentCampus = campuses[0];
+    let selectedId = null;
+    let routeLine = null;
+
+    campuses.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id; opt.textContent = c.name;
+      document.getElementById('campusSelect').appendChild(opt);
+    });
+
+    document.getElementById('campusSelect').addEventListener('change', (e) => {
+      currentCampus = campuses.find(c => c.id === e.target.value);
+      if (!userLocation) map.flyTo([currentCampus.lat, currentCampus.lon], 14);
+      render();
+    });
+
+    function render(filter = 'all', search = '') {
+      markers.clearLayers();
+      const list = document.getElementById('placesList');
+      list.innerHTML = '';
+      
+      const ref = userLocation || currentCampus;
+      const enriched = places.map(p => ({...p, dist: haversine(ref.lat, ref.lon, p.lat, p.lon)}));
+      
+      let filtered = enriched.filter(p => {
+        const matchesFilter = filter === 'all' || p.cat === filter || (filter === 'nearest' && p.dist < 1500);
+        const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase());
+        return matchesFilter && matchesSearch;
+      });
+      
+      filtered.sort((a,b) => a.dist - b.dist);
+      document.getElementById('countDisplay').textContent = `${filtered.length} lokasi`;
+
+      filtered.forEach(p => {
+        const m = L.marker([p.lat, p.lon]).addTo(markers);
+        const distLabel = p.dist >= 1000 ? (p.dist/1000).toFixed(1) + ' km' : p.dist + ' m';
+        
+        m.bindPopup(`
+          <div class="popup-inner">
+            <div class="popup-title">${p.name}</div>
+            <div class="popup-dist">Jarak dari Anda: ${distLabel}</div>
+            <div class="popup-actions">
+              <button class="btn-popup btn-preview" onclick="showRoute(${p.lat},${p.lon})">LIHAT RUTE JALAN</button>
+              <a class="btn-popup btn-gmaps" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank">BUKA GOOGLE MAPS</a>
+            </div>
+          </div>
+        `, { closeButton: false });
+
+        const card = document.createElement('div');
+        card.className = `place ${selectedId === p.id ? 'selected' : ''}`;
+        card.innerHTML = `
+          <img class="place-logo" src="${p.photo}" alt="${p.name}" loading="lazy"/>
+          <div class="place-info">
+            <div class="place-name">${p.name}</div>
+            <div class="place-meta">
+              <span>${distLabel}</span>
+              <span>•</span>
+              <span class="status-open">Buka</span>
+              <span>•</span>
+              <span>⭐ ${p.rating}</span>
+            </div>
+          </div>
+        `;
+        card.onclick = () => {
+          selectedId = p.id;
+          map.flyTo([p.lat, p.lon], 16);
+          m.openPopup();
+          render(filter, search);
+          if(window.innerWidth <= 900) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        };
+        list.appendChild(card);
+      });
+    }
+
+    async function showRoute(lat, lon) {
+      if (routeLine) map.removeLayer(routeLine);
+      const ref = userLocation || currentCampus;
+      const toast = document.getElementById('loadingToast');
+      
+      toast.style.display = 'block';
+
+      try {
+        // Menggunakan OSRM API untuk rute yang mengikuti jalan
+        const url = `https://router.project-osrm.org/route/v1/driving/${ref.lon},${ref.lat};${lon},${lat}?overview=full&geometries=geojson`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.code === 'Ok' && data.routes.length > 0) {
+          const coordinates = data.routes[0].geometry.coordinates.map(coord => [coord[1], coord[0]]);
+          
+          routeLine = L.polyline(coordinates, {
+            color: '#4ade80', 
+            weight: 6, 
+            opacity: 0.8,
+            lineJoin: 'round'
+          }).addTo(map);
+          
+          map.fitBounds(routeLine.getBounds(), {padding: [50, 50]});
+        } else {
+          // Fallback ke garis lurus jika API gagal
+          routeLine = L.polyline([[ref.lat, ref.lon], [lat, lon]], {color: '#4ade80', weight: 4, dashArray: '10, 10'}).addTo(map);
+        }
+      } catch (error) {
+        console.error('Error fetching route:', error);
+        routeLine = L.polyline([[ref.lat, ref.lon], [lat, lon]], {color: '#4ade80', weight: 4, dashArray: '10, 10'}).addTo(map);
+      } finally {
+        toast.style.display = 'none';
+      }
+    }
+
+    document.getElementById('useMyLocationBtn').onclick = () => {
+      const btn = document.getElementById('useMyLocationBtn');
+      btn.textContent = 'Mencari...';
+      navigator.geolocation.getCurrentPosition(pos => {
+        userLocation = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.circleMarker([userLocation.lat, userLocation.lon], {radius:10, color:'#fff', weight: 3, fillColor:'#4ade80', fillOpacity:1}).addTo(map);
+        btn.style.display = 'none';
+        btn.textContent = '📍 Lokasi Terdekat';
+        document.getElementById('useCampusBtn').style.display = 'flex';
+        map.flyTo([userLocation.lat, userLocation.lon], 15);
+        render();
+      }, err => {
+        alert('Gagal mendapatkan lokasi. Pastikan GPS aktif.');
+        btn.textContent = '📍 Lokasi Terdekat';
+      });
+    };
+
+    document.getElementById('useCampusBtn').onclick = () => {
+      userLocation = null;
+      if (userMarker) map.removeLayer(userMarker);
+      document.getElementById('useMyLocationBtn').style.display = 'flex';
+      document.getElementById('useCampusBtn').style.display = 'none';
+      map.flyTo([currentCampus.lat, currentCampus.lon], 14);
+      render();
+    };
+
+    document.querySelectorAll('.chip').forEach(c => {
+      c.onclick = () => {
+        document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+        c.classList.add('active');
+        render(c.dataset.filter, document.getElementById('search').value);
+      };
+    });
+
+    document.getElementById('search').oninput = (e) => {
+      const activeFilter = document.querySelector('.chip.active').dataset.filter;
+      render(activeFilter, e.target.value);
+    };
+
+    render();
+  </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
